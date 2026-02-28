@@ -1,0 +1,2 @@
+# eliminate-game
+ai-game
