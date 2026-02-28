@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>开心消消乐风格的2048游戏</title>
+  <!-- Tailwind CSS v3 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#FF6B6B',
+            secondary: '#4ECDC4',
+            accent: '#FFE66D',
+            dark: '#1A535C',
+            light: '#F7FFF7',
+            'tile-2': '#FFEAA7',
+            'tile-4': '#74B9FF',
+            'tile-8': '#55E6C1',
+            'tile-16': '#FD79A8',
+            'tile-32': '#A29BFE',
+            'tile-64': '#FDCB6E',
+            'tile-128': '#6C5CE7',
+            'tile-256': '#00B894',
+            'tile-512': '#E17055',
+            'tile-1024': '#0984E3',
+            'tile-2048': '#6C5CE7',
+          },
+          fontFamily: {
+            sans: ['Arial', 'sans-serif'],
+          },
+          animation: {
+            'bounce-short': 'bounce 0.5s ease-in-out',
+            'pop': 'pop 0.3s ease-in-out',
+            'slide-up': 'slideUp 0.2s ease-in-out',
+            'slide-down': 'slideDown 0.2s ease-in-out',
+            'slide-left': 'slideLeft 0.2s ease-in-out',
+            'slide-right': 'slideRight 0.2s ease-in-out',
+            'pulse-fast': 'pulse 0.5s infinite',
+          },
+          keyframes: {
+            pop: {
+              '0%': { transform: 'scale(1)' },
+              '50%': { transform: 'scale(1.1)' },
+              '100%': { transform: 'scale(1)' },
+            },
+            slideUp: {
+              '0%': { transform: 'translateY(100%)' },
+              '100%': { transform: 'translateY(0)' },
+            },
+            slideDown: {
+              '0%': { transform: 'translateY(-100%)' },
+              '100%': { transform: 'translateY(0)' },
+            },
+            slideLeft: {
+              '0%': { transform: 'translateX(100%)' },
+              '100%': { transform: 'translateX(0)' },
+            },
+            slideRight: {
+              '0%': { transform: 'translateX(-100%)' },
+              '100%': { transform: 'translateX(0)' },
+            },
+          },
+        }
+      }
+    }
+  </script>
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .text-shadow {
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+      }
+      .text-shadow-lg {
+        text-shadow: 4px 4px 8px rgba(0, 0, 0, 0.5);
+      }
+      .tile-shadow {
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+      }
+      .tile-shadow-lg {
+        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+      }
+      .bg-wood {
+        background-size: cover;
+        background-position: center;
+        position: relative;
+        overflow: hidden;
+      }
+      .bg-tile {
+        background-color: rgba(255, 255, 255, 0.8);
+        border-radius: 12px;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+      }
+      .particle {
+        position: absolute;
+        pointer-events: none;
+        border-radius: 50%;
+        opacity: 0.8;
+      }
+      .tile-3d {
+        transform-style: preserve-3d;
+        perspective: 1000px;
+      }
+      .tile-face {
+        position: relative;
+        transform: translateZ(10px);
+      }
+      .tile-highlight {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 40%;
+        background: linear-gradient(to bottom, rgba(255,255,255,0.3), rgba(255,255,255,0));
+        border-radius: 12px 12px 0 0;
+        pointer-events: none;
+      }
+      .tile-shadow-3d {
+        box-shadow: 
+          0 4px 8px rgba(0, 0, 0, 0.2),
+          0 0 0 1px rgba(0, 0, 0, 0.05),
+          inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      }
+      .prop-shadow {
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1), 0 1px 3px rgba(0, 0, 0, 0.08);
+        transition: all 0.2s ease;
+      }
+      .prop-shadow:hover {
+        box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+        transform: translateY(-2px);
+      }
+      .prop-shadow:active {
+        transform: translateY(0);
+        box-shadow: 0 2px 3px rgba(0, 0, 0, 0.1);
+      }
+      .bg-parallax {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-size: cover;
+        background-position: center;
+        transition: transform 0.1s ease-out;
+      }
+      .cursor-hammer {
+        cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path fill="%23FF6B6B" d="M28.5,12.5l-6.5-6.5c-0.5-0.5-1.2-0.8-2-0.8c-0.8,0-1.5,0.3-2,0.8L2,22c-0.5,0.5-0.8,1.2-0.8,2s0.3,1.5,0.8,2 c0.5,0.5,1.2,0.8,2,0.8h14c0.8,0,1.5-0.3,2-0.8l12-12C29.2,14.7,29,13.5,28.5,12.5z M12,24H4l10-10L12,24z M26.5,14.5L18,23H6l8-8 L26.5,14.5z"/></svg>') 16 16, auto;
+      }
+      .cursor-bomb {
+        cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle fill="%23FF6B6B" cx="16" cy="16" r="14"/><path fill="%23FFF" d="M16,8c-4.4,0-8,3.6-8,8s3.6,8,8,8s8-3.6,8-8S20.4,8,16,8z M16,22c-3.3,0-6-2.7-6-6s2.7-6,6-6s6,2.7,6,6 S19.3,22,16,22z"/><path fill="%23000" d="M14,12h4v8h-4V12z"/></svg>') 16 16, auto;
+      }
+      .tile-selectable:hover {
+        transform: scale(1.05);
+        box-shadow: 0 0 20px rgba(255, 107, 107, 0.5);
+      }
+      .bomb-explosion {
+        position: absolute;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(255,107,107,0.8) 0%, rgba(255,107,107,0) 70%);
+        pointer-events: none;
+        animation: explode 0.6s ease-out forwards;
+      }
+      @keyframes explode {
+        0% { transform: scale(0); opacity: 1; }
+        100% { transform: scale(3); opacity: 0; }
+      }
+      .prop-reward {
+        animation: bounce-in 0.5s ease-out;
+      }
+      @keyframes bounce-in {
+        0% { transform: scale(0) translateY(-20px); opacity: 0; }
+        60% { transform: scale(1.2) translateY(10px); opacity: 1; }
+        100% { transform: scale(1) translateY(0); opacity: 1; }
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 overflow-hidden relative bg-gray-100">
+  <!-- 游戏容器 -->
+  <div class="w-full max-w-md mx-auto bg-white bg-opacity-90 rounded-3xl shadow-xl p-6 relative overflow-hidden z-10 backdrop-blur-sm">
+    <!-- 游戏标题 -->
+    <div class="flex items-center justify-between mb-6">
+      <div class="flex items-center">
+        <img src="https://p3-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/a8c9a57a5925404da455c2cb7f2b24f1~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=2026021622593205859B6875727F45F2F4&rrcfp=f06b921b&x-expires=1773846028&x-signature=lnY7kGysZPZPCwhPFF8bCVks5iI%3D" alt="游戏图标" class="w-12 h-12 mr-3">
+        <h1 class="text-4xl font-bold text-dark text-shadow">开心2048</h1>
+      </div>
+      <button id="sound-toggle" class="text-2xl text-dark hover:text-primary transition-colors">
+        <i class="fa fa-volume-up"></i>
+      </button>
+    </div>
+
+    <!-- 按钮面板 - 所有按钮放在一排 -->
+    <div class="flex flex-wrap justify-center gap-3 mb-4">
+      <button id="new-game" class="bg-primary hover:bg-opacity-90 text-white font-bold py-2 px-4 rounded-xl tile-shadow transition-all transform hover:scale-105 active:scale-95">
+        新游戏
+      </button>
+      <button id="shuffle-btn" class="bg-accent hover:bg-opacity-90 text-dark font-bold py-2 px-4 rounded-xl prop-shadow flex items-center justify-center" title="打乱顺序">
+        <i class="fa fa-random mr-2"></i> 打乱 (2)
+      </button>
+      <button id="bomb-btn" class="bg-red-500 hover:bg-opacity-90 text-white font-bold py-2 px-4 rounded-xl prop-shadow flex items-center justify-center" title="炸弹（炸掉4格）">
+        <i class="fa fa-bomb mr-2"></i> 炸弹 (2)
+      </button>
+    </div>
+
+    <!-- 分数面板 -->
+    <div class="flex justify-between mb-4">
+      <div class="bg-tile p-3 rounded-xl tile-shadow">
+        <div class="text-sm text-gray-600 font-semibold">分数</div>
+        <div id="score" class="text-2xl font-bold text-dark">0</div>
+      </div>
+      <div class="bg-tile p-3 rounded-xl tile-shadow">
+        <div class="text-sm text-gray-600 font-semibold">最高分</div>
+        <div id="best-score" class="text-2xl font-bold text-dark">0</div>
+      </div>
+    </div>
+
+    <!-- 游戏棋盘 -->
+    <div id="game-board" class="grid grid-cols-4 gap-3 bg-dark bg-opacity-20 rounded-2xl p-3 mb-6 relative min-h-[300px]">
+      <!-- 棋盘格子将通过JavaScript动态生成 -->
+    </div>
+
+    <!-- 游戏说明 -->
+    <div class="bg-tile p-4 rounded-xl tile-shadow mb-6">
+      <h2 class="text-xl font-bold text-dark mb-2">游戏说明</h2>
+      <p class="text-gray-700">滑动屏幕或使用方向键移动方块，相同数字的方块会合并并翻倍！尝试创建2048方块吧！</p>
+    </div>
+  </div>
+
+  <!-- 游戏结束遮罩 -->
+  <div id="game-over" class="fixed inset-0 bg-dark bg-opacity-80 flex items-center justify-center z-50 hidden">
+    <div class="bg-white rounded-3xl p-8 max-w-md w-full mx-4 text-center">
+      <h2 class="text-4xl font-bold text-dark mb-4">游戏结束!</h2>
+      <p class="text-xl mb-2">你的分数</p>
+      <p id="final-score" class="text-4xl font-bold text-primary mb-6">0</p>
+      <div class="flex justify-center space-x-4 mb-6">
+        <button id="play-again" class="bg-primary hover:bg-opacity-90 text-white font-bold py-3 px-8 rounded-xl tile-shadow transition-all transform hover:scale-105 active:scale-95 text-lg">
+          再玩一次
+        </button>
+        <button id="wechat-login" class="bg-green-500 hover:bg-opacity-90 text-white font-bold py-3 px-8 rounded-xl tile-shadow transition-all transform hover:scale-105 active:scale-95 text-lg flex items-center">
+          <i class="fa fa-weixin mr-2"></i> 微信登录
+        </button>
+      </div>
+    </div>
+  </div>
+  
+
+
+  <!-- 粒子容器 -->
+  <div id="particles-container" class="fixed inset-0 pointer-events-none z-40"></div>
+
+  <script>
+    // 游戏核心逻辑
+    document.addEventListener('DOMContentLoaded', () => {
+      // 获取DOM元素
+      const gameBoard = document.getElementById('game-board');
+      const scoreDisplay = document.getElementById('score');
+      const bestScoreDisplay = document.getElementById('best-score');
+      const newGameButton = document.getElementById('new-game');
+      const playAgainButton = document.getElementById('play-again');
+      const gameOverScreen = document.getElementById('game-over');
+      const finalScoreDisplay = document.getElementById('final-score');
+      const soundToggle = document.getElementById('sound-toggle');
+      const particlesContainer = document.getElementById('particles-container');
+      
+
+
+      // 游戏状态
+      let board = [];
+      let score = 0;
+      let bestScore = localStorage.getItem('bestScore') || 0;
+      let gameOver = false;
+      let soundEnabled = localStorage.getItem('soundEnabled') !== 'false';
+      let canMove = true; // 防止连续快速移动导致的问题
+      let dragStartX, dragStartY; // 用于鼠标拖拽
+      let道具 = {
+        shuffle: 2, // 打乱顺序道具数量
+        break: 2,   // 敲碎一块道具数量
+        bomb: 2     // 炸弹道具数量
+      };
+      let mouseX = 0, mouseY = 0; // 用于背景视差效果
+      let currentUser = null; // 当前登录用户
+      let gameMode = 'normal'; // normal, break, bomb
+      let rankings = JSON.parse(localStorage.getItem('rankings') || '[]'); // 本地排行榜数据
+
+      // 方块颜色映射
+      const tileColors = {
+        2: 'bg-tile-2',
+        4: 'bg-tile-4',
+        8: 'bg-tile-8',
+        16: 'bg-tile-16',
+        32: 'bg-tile-32',
+        64: 'bg-tile-64',
+        128: 'bg-tile-128',
+        256: 'bg-tile-256',
+        512: 'bg-tile-512',
+        1024: 'bg-tile-1024',
+        2048: 'bg-tile-2048'
+      };
+
+      // 方块动物图标映射
+      const tileIcons = {
+        2: '🐻',
+        4: '🐰',
+        8: '🐶',
+        16: '🐱',
+        32: '🐭',
+        64: '🐹',
+        128: '🐸',
+        256: '🐷',
+        512: '🐮',
+        1024: '🐯',
+        2048: '🦁'
+      };
+
+      // 音效
+      const sounds = {
+        move: new Audio('https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3'),
+        merge: new Audio('https://assets.mixkit.co/active_storage/sfx/1993/1993-preview.mp3'),
+        newGame: new Audio('https://assets.mixkit.co/active_storage/sfx/1660/1660-preview.mp3'),
+        gameOver: new Audio('https://assets.mixkit.co/active_storage/sfx/2000/2000-preview.mp3'),
+        shuffle: new Audio('https://assets.mixkit.co/active_storage/sfx/1115/1115-preview.mp3'),
+        break: new Audio('https://assets.mixkit.co/active_storage/sfx/1967/1967-preview.mp3'),
+        bomb: new Audio('https://assets.mixkit.co/active_storage/sfx/1697/1697-preview.mp3'),
+        button: new Audio('https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3'),
+        reward: new Audio('https://assets.mixkit.co/active_storage/sfx/1715/1715-preview.mp3')
+      };
+
+      // 初始化游戏
+      function init() {
+        try {
+          // 清理所有粒子效果，防止内存泄漏
+          while (particlesContainer.firstChild) {
+            particlesContainer.removeChild(particlesContainer.firstChild);
+          }
+          
+          // 清理所有分数动画
+          const scoreAnimations = document.querySelectorAll('.absolute.text-white.font-bold.text-xl.pointer-events-none');
+          scoreAnimations.forEach(anim => {
+            if (anim.parentNode) {
+              anim.parentNode.removeChild(anim);
+            }
+          });
+          
+          // 创建空棋盘
+          board = Array(4).fill().map(() => Array(4).fill(0));
+          
+          // 初始化分数
+          score = 0;
+          updateScore();
+          
+          // 显示最高分
+          bestScoreDisplay.textContent = bestScore;
+          
+          // 重置道具
+          道具 = {
+            shuffle: 2,
+            break: 2,
+            bomb: 2
+          };
+          
+          // 重置游戏模式
+          gameMode = 'normal';
+          document.body.classList.remove('cursor-hammer', 'cursor-bomb');
+          
+          // 生成初始方块
+          addRandomTile();
+          addRandomTile();
+          
+          // 渲染棋盘
+          renderBoard();
+          
+          // 重置游戏状态
+          gameOver = false;
+          gameOverScreen.classList.add('hidden');
+          canMove = true;
+          dragStartX = undefined;
+          dragStartY = undefined;
+          
+          // 播放新游戏音效
+          playSound('newGame');
+        } catch (error) {
+          console.error('Error initializing game:', error);
+          // 即使初始化出错，也要确保游戏可以重新开始
+          setTimeout(() => {
+            alert('游戏初始化出错，请刷新页面重试');
+          }, 100);
+        }
+      }
+      
+      // 更新道具按钮状态
+      function update道具Buttons() {
+        const shuffleBtn = document.getElementById('shuffle-btn');
+        const bombBtn = document.getElementById('bomb-btn');
+        
+        shuffleBtn.textContent = `打乱 (${道具.shuffle})`;
+        shuffleBtn.innerHTML = `<i class="fa fa-random mr-2"></i> 打乱 (${道具.shuffle})`;
+        shuffleBtn.disabled = 道具.shuffle <= 0 || gameOver || gameMode !== 'normal';
+        shuffleBtn.classList.toggle('opacity-50', 道具.shuffle <= 0 || gameOver || gameMode !== 'normal');
+        
+        bombBtn.textContent = `炸弹 (${道具.bomb})`;
+        bombBtn.innerHTML = `<i class="fa fa-bomb mr-2"></i> 炸弹 (${道具.bomb})`;
+        bombBtn.disabled = 道具.bomb <= 0 || gameOver || gameMode !== 'normal';
+        bombBtn.classList.toggle('opacity-50', 道具.bomb <= 0 || gameOver || gameMode !== 'normal');
+      }
+      
+      // 打乱顺序道具
+      function shuffleBoard() {
+        if (道具.shuffle <= 0 || gameOver || !canMove) return;
+        
+        canMove = false;
+        道具.shuffle--;
+        
+        // 播放音效
+        playSound('shuffle');
+        
+        // 收集所有非零方块
+        const tiles = [];
+        for (let y = 0; y < 4; y++) {
+          for (let x = 0; x < 4; x++) {
+            if (board[y][x] !== 0) {
+              tiles.push({ value: board[y][x], x, y });
+              board[y][x] = 0;
+            }
+          }
+        }
+        
+        // 打乱顺序
+        for (let i = tiles.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+        }
+        
+        // 重新放置方块
+        const emptyPositions = [];
+        for (let y = 0; y < 4; y++) {
+          for (let x = 0; x < 4; x++) {
+            emptyPositions.push({ x, y });
+          }
+        }
+        
+        for (let i = 0; i < tiles.length; i++) {
+          const pos = emptyPositions[i];
+          board[pos.y][pos.x] = tiles[i].value;
+        }
+        
+        // 添加打乱特效
+        gameBoard.classList.add('animate-pulse-fast');
+        setTimeout(() => {
+          gameBoard.classList.remove('animate-pulse-fast');
+          renderBoard();
+          canMove = true;
+        }, 500);
+      }
+      
+
+
+      
+      // 炸弹道具
+      function useBomb() {
+        if (道具.bomb <= 0 || gameOver || !canMove || gameMode !== 'normal') return;
+        
+        // 切换到炸弹模式
+        gameMode = 'bomb';
+        document.body.classList.add('cursor-bomb');
+        playSound('button');
+        
+        // 为所有方块添加可选择样式
+        const tiles = gameBoard.querySelectorAll('[data-x][data-y]');
+        tiles.forEach(tile => {
+          tile.classList.add('tile-selectable');
+          tile.addEventListener('click', onTileClickForBomb);
+        });
+      }
+      
+      // 处理敲碎模式下的方块点击
+      function onTileClickForBreak(e) {
+        const tile = e.currentTarget;
+        const x = parseInt(tile.dataset.x);
+        const y = parseInt(tile.dataset.y);
+        
+        if (board[y][x] === 0) return;
+        
+        // 创建敲碎特效
+        const tileSize = gameBoard.clientWidth / 4;
+        const offsetX = gameBoard.getBoundingClientRect().left + x * tileSize + tileSize / 2;
+        const offsetY = gameBoard.getBoundingClientRect().top + y * tileSize + tileSize / 2;
+        
+        // 创建碎片
+        const碎片Count = 8;
+        for (let i = 0; i < 碎片Count; i++) {
+          const碎片 = document.createElement('div');
+          碎片.className = 'particle';
+          
+          // 设置碎片颜色
+          const colorElement = document.querySelector(`.${tileColors[board[y][x]]}`);
+          if (colorElement) {
+            碎片.style.backgroundColor = getComputedStyle(colorElement).backgroundColor;
+          } else {
+            碎片.style.backgroundColor = '#FF6B6B';
+          }
+          
+          // 设置碎片大小和形状
+          const size = Math.random() * 15 + 10;
+          碎片.style.width = `${size}px`;
+          碎片.style.height = `${size}px`;
+          碎片.style.borderRadius = '2px';
+          碎片.style.transform = `rotate(${Math.random() * 360}deg)`;
+          
+          // 设置初始位置
+          碎片.style.left = `${offsetX}px`;
+          碎片.style.top = `${offsetY}px`;
+          
+          // 添加到容器
+          particlesContainer.appendChild(碎片);
+          
+          // 随机角度、距离和持续时间
+          const angle = (Math.PI * 2 * i) / 碎片Count + Math.random() * 0.5;
+          const distance = Math.random() * 60 + 40;
+          const duration = Math.random() * 600 + 400;
+          
+          // 计算目标位置
+          const targetX = offsetX + Math.cos(angle) * distance;
+          const targetY = offsetY + Math.sin(angle) * distance;
+          
+          // 应用动画
+          const animation = 碎片.animate([
+            { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+            { transform: `translate(${targetX - offsetX}px, ${targetY - offsetY}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }
+          ], {
+            duration: duration,
+            easing: 'ease-out'
+          });
+          
+          // 动画结束后移除碎片
+          animation.onfinish = () => {
+            if (碎片.parentNode) {
+              碎片.parentNode.removeChild(碎片);
+            }
+          };
+        }
+        
+        // 移除方块
+        board[y][x] = 0;
+        道具.break--;
+        
+        // 播放音效
+        playSound('break');
+        
+        // 退出敲碎模式
+        exitSpecialMode();
+        
+        // 添加新方块
+        setTimeout(() => {
+          addRandomTile();
+          renderBoard();
+        }, 300);
+      }
+      
+      // 处理炸弹模式下的方块点击
+      function onTileClickForBomb(e) {
+        const tile = e.currentTarget;
+        const centerX = parseInt(tile.dataset.x);
+        const centerY = parseInt(tile.dataset.y);
+        
+        // 创建爆炸特效
+        const tileSize = gameBoard.clientWidth / 4;
+        const offsetX = gameBoard.getBoundingClientRect().left + centerX * tileSize + tileSize / 2;
+        const offsetY = gameBoard.getBoundingClientRect().top + centerY * tileSize + tileSize / 2;
+        
+        // 创建爆炸效果
+        const explosion = document.createElement('div');
+        explosion.className = 'bomb-explosion';
+        explosion.style.width = `${tileSize * 2}px`;
+        explosion.style.height = `${tileSize * 2}px`;
+        explosion.style.left = `${offsetX - tileSize}px`;
+        explosion.style.top = `${offsetY - tileSize}px`;
+        document.body.appendChild(explosion);
+        
+        // 炸掉周围4格（包括点击的格子）
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const x = centerX + dx;
+            const y = centerY + dy;
+            if (x >= 0 && x < 4 && y >= 0 && y < 4) {
+              if (board[y][x] !== 0) {
+                // 创建碎片
+                const碎片Count = 4;
+                for (let i = 0; i < 碎片Count; i++) {
+                  const碎片 = document.createElement('div');
+                  碎片.className = 'particle';
+                  
+                  // 设置碎片颜色
+                  const colorElement = document.querySelector(`.${tileColors[board[y][x]]}`);
+                  if (colorElement) {
+                    碎片.style.backgroundColor = getComputedStyle(colorElement).backgroundColor;
+                  } else {
+                    碎片.style.backgroundColor = '#FF6B6B';
+                  }
+                  
+                  // 设置碎片大小和形状
+                  const size = Math.random() * 10 + 5;
+                  碎片.style.width = `${size}px`;
+                  碎片.style.height = `${size}px`;
+                  碎片.style.borderRadius = '2px';
+                  
+                  // 设置初始位置
+                  const tileOffsetX = gameBoard.getBoundingClientRect().left + x * tileSize + tileSize / 2;
+                  const tileOffsetY = gameBoard.getBoundingClientRect().top + y * tileSize + tileSize / 2;
+                  碎片.style.left = `${tileOffsetX}px`;
+                  碎片.style.top = `${tileOffsetY}px`;
+                  
+                  // 添加到容器
+                  particlesContainer.appendChild(碎片);
+                  
+                  // 应用动画
+                  const angle = Math.random() * Math.PI * 2;
+                  const distance = Math.random() * 40 + 20;
+                  const duration = Math.random() * 400 + 300;
+                  const targetX = tileOffsetX + Math.cos(angle) * distance;
+                  const targetY = tileOffsetY + Math.sin(angle) * distance;
+                  
+                  const animation = 碎片.animate([
+                    { transform: 'translate(0, 0)', opacity: 1 },
+                    { transform: `translate(${targetX - tileOffsetX}px, ${targetY - tileOffsetY}px)`, opacity: 0 }
+                  ], {
+                    duration: duration,
+                    easing: 'ease-out'
+                  });
+                  
+                  animation.onfinish = () => {
+                    if (碎片.parentNode) {
+                      碎片.parentNode.removeChild(碎片);
+                    }
+                  };
+                }
+                
+                // 移除方块
+                board[y][x] = 0;
+              }
+            }
+          }
+        }
+        
+        // 播放音效
+        playSound('bomb');
+        
+        // 退出炸弹模式
+        exitSpecialMode();
+        
+        // 减少道具数量
+        道具.bomb--;
+        
+        // 添加新方块
+        setTimeout(() => {
+          addRandomTile();
+          addRandomTile();
+          renderBoard();
+        }, 500);
+        
+        // 移除爆炸效果
+        setTimeout(() => {
+          if (explosion.parentNode) {
+            explosion.parentNode.removeChild(explosion);
+          }
+        }, 600);
+      }
+      
+      // 退出特殊模式
+      function exitSpecialMode() {
+        gameMode = 'normal';
+        document.body.classList.remove('cursor-hammer', 'cursor-bomb');
+        
+        // 移除所有方块的可选择样式和事件监听
+        const tiles = gameBoard.querySelectorAll('[data-x][data-y]');
+        tiles.forEach(tile => {
+          tile.classList.remove('tile-selectable');
+          tile.removeEventListener('click', onTileClickForBreak);
+          tile.removeEventListener('click', onTileClickForBomb);
+        });
+        
+        // 更新按钮状态
+        update道具Buttons();
+      }
+      
+      // 显示排行榜
+      function showRanking() {
+        const rankingModal = document.getElementById('ranking-modal');
+        const rankingList = document.getElementById('ranking-list');
+        
+        // 清空排行榜
+        rankingList.innerHTML = '';
+        
+        // 按分数排序
+        const sortedRankings = [...rankings].sort((a, b) => b.score - a.score);
+        
+        // 显示排行榜数据
+        if (sortedRankings.length === 0) {
+          rankingList.innerHTML = '<p class="text-gray-500 text-center py-8">暂无排行数据</p>';
+        } else {
+          sortedRankings.forEach((item, index) => {
+            const rankItem = document.createElement('div');
+            rankItem.className = 'flex justify-between items-center p-3 bg-gray-50 rounded-lg';
+            rankItem.innerHTML = `
+              <div class="flex items-center">
+                <span class="font-bold text-lg w-8 text-center ${index < 3 ? 'text-yellow-500' : 'text-gray-600'}">#${index + 1}</span>
+                <span class="ml-3 ${item.isCurrentUser ? 'font-bold text-primary' : ''}">${item.name || '匿名用户'}</span>
+              </div>
+              <span class="font-bold text-lg">${item.score}</span>
+            `;
+            rankingList.appendChild(rankItem);
+          });
+        }
+        
+        // 显示排行榜
+        rankingModal.classList.remove('hidden');
+        playSound('button');
+      }
+      
+      // 添加分数到排行榜
+      function addToRanking() {
+        if (score <= 0) return;
+        
+        const playerName = currentUser ? currentUser.name : `玩家${Math.floor(Math.random() * 10000)}`;
+        
+        const rankingItem = {
+          name: playerName,
+          score: score,
+          date: new Date().toISOString(),
+          isCurrentUser: true
+        };
+        
+        // 清除之前的"当前用户"标记
+        rankings.forEach(item => item.isCurrentUser = false);
+        
+        // 添加新分数
+        rankings.push(rankingItem);
+        
+        // 只保留前20名
+        rankings = rankings
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 20);
+        
+        // 保存到本地存储
+        localStorage.setItem('rankings', JSON.stringify(rankings));
+      }
+      
+      // 模拟微信登录
+      function wechatLogin() {
+        // 模拟微信登录（实际项目中需要集成微信SDK）
+        currentUser = {
+          id: 'user_' + Date.now(),
+          name: '微信用户' + Math.floor(Math.random() * 1000),
+          avatar: 'https://p3-flow-imagex-sign.byteimg.com/tos-cn-i-a9rns2rl98/rc/pc/super_tool/a8c9a57a5925404da455c2cb7f2b24f1~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=2026021622593205859B6875727F45F2F4&rrcfp=f06b921b&x-expires=1773846028&x-signature=lnY7kGysZPZPCwhPFF8bCVks5iI%3D'
+        };
+        
+        playSound('reward');
+        
+        // 显示登录成功提示
+        const loginToast = document.createElement('div');
+        loginToast.className = 'fixed top-4 right-4 bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg z-50 animate-bounce-in';
+        loginToast.innerHTML = `
+          <div class="flex items-center">
+            <i class="fa fa-check-circle mr-2"></i>
+            <span>微信登录成功</span>
+          </div>
+        `;
+        document.body.appendChild(loginToast);
+        
+        setTimeout(() => {
+          if (loginToast.parentNode) {
+            loginToast.parentNode.removeChild(loginToast);
+          }
+        }, 3000);
+        
+        return currentUser;
+      }
+      
+      // 高亮方块
+      function highlightTile(x, y) {
+        const tileIndex = y * 4 + x;
+        const tile = gameBoard.children[tileIndex];
+        if (tile && tile.firstChild) {
+          const tileElement = tile.firstChild.firstChild;
+          tileElement.classList.add('ring-4', 'ring-yellow-400', 'animate-pulse');
+          
+          // 3秒后移除高亮
+          setTimeout(() => {
+            tileElement.classList.remove('ring-4', 'ring-yellow-400', 'animate-pulse');
+          }, 3000);
+        }
+      }
+
+      // 渲染棋盘
+      function renderBoard() {
+        // 清空棋盘
+        gameBoard.innerHTML = '';
+        
+        // 创建棋盘格子
+        for (let y = 0; y < 4; y++) {
+          for (let x = 0; x < 4; x++) {
+            const tileValue = board[y][x];
+            const tile = document.createElement('div');
+            
+            // 设置格子样式
+            tile.className = 'aspect-square rounded-xl flex items-center justify-center transition-all duration-200 bg-white bg-opacity-50 relative';
+            tile.dataset.x = x;
+            tile.dataset.y = y;
+            
+            // 如果有数字，添加方块
+            if (tileValue !== 0) {
+              const tileWrapper = document.createElement('div');
+              tileWrapper.className = 'tile-3d w-full h-full';
+              
+              const tileElement = document.createElement('div');
+              tileElement.className = `${tileColors[tileValue]} rounded-xl flex flex-col items-center justify-center w-full h-full text-white font-bold tile-shadow-3d transform transition-all duration-200 tile-face`;
+              
+              // 添加3D效果和高光
+              const highlight = document.createElement('div');
+              highlight.className = 'tile-highlight';
+              tileElement.appendChild(highlight);
+              
+              // 根据数字大小调整字体
+              if (tileValue <= 64) {
+                tileElement.classList.add('text-3xl');
+              } else if (tileValue <= 512) {
+                tileElement.classList.add('text-2xl');
+              } else {
+                tileElement.classList.add('text-xl');
+              }
+              
+              // 添加图标和数字
+              tileElement.innerHTML += `
+                <span class="text-4xl mb-1 relative z-10">${tileIcons[tileValue]}</span>
+                <span class="relative z-10 font-bold text-shadow-lg" style="text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5), 0 0 10px rgba(255, 255, 255, 0.3);">${tileValue}</span>
+              `;
+              
+              tileWrapper.appendChild(tileElement);
+              tile.appendChild(tileWrapper);
+            }
+            
+            gameBoard.appendChild(tile);
+          }
+        }
+        
+        // 更新道具按钮状态
+        update道具Buttons();
+      }
+
+      // 添加随机方块
+      function addRandomTile() {
+        // 获取所有空位置
+        const emptyTiles = [];
+        for (let y = 0; y < 4; y++) {
+          for (let x = 0; x < 4; x++) {
+            if (board[y][x] === 0) {
+              emptyTiles.push({ x, y });
+            }
+          }
+        }
+        
+        // 如果有空位置，随机选择一个添加方块
+        if (emptyTiles.length > 0) {
+          const randomTile = emptyTiles[Math.floor(Math.random() * emptyTiles.length)];
+          // 90%概率生成2，10%概率生成4
+          board[randomTile.y][randomTile.x] = Math.random() < 0.9 ? 2 : 4;
+          
+          // 添加新方块动画
+          setTimeout(() => {
+            const tileElement = gameBoard.children[randomTile.y * 4 + randomTile.x].firstChild;
+            if (tileElement) {
+              tileElement.classList.add('animate-pop');
+              setTimeout(() => tileElement.classList.remove('animate-pop'), 300);
+            }
+          }, 50);
+        }
+      }
+
+      // 检查是否可以移动
+      function canMoveInDirection(direction) {
+        // 创建临时棋盘副本
+        const tempBoard = board.map(row => [...row]);
+        
+        // 尝试移动
+        const moved = moveTiles(direction, tempBoard, false);
+        
+        return moved;
+      }
+
+      // 移动方块
+      function moveTiles(direction, boardToUpdate, shouldAddTile = true) {
+        let moved = false;
+        let merged = false;
+        
+        // 保存原始棋盘状态用于动画
+        const originalBoard = boardToUpdate.map(row => [...row]);
+        
+        // 记录哪些方块已经合并过，避免一次移动中重复合并
+        const mergedTiles = Array(4).fill().map(() => Array(4).fill(false));
+        
+        // 根据方向确定遍历顺序
+        switch (direction) {
+          case 'up':
+            for (let x = 0; x < 4; x++) {
+              for (let y = 1; y < 4; y++) {
+                if (boardToUpdate[y][x] !== 0) {
+                  let newY = y;
+                  while (newY > 0 && boardToUpdate[newY - 1][x] === 0) {
+                    newY--;
+                  }
+                  
+                  if (newY > 0 && boardToUpdate[newY - 1][x] === boardToUpdate[y][x] && !mergedTiles[newY - 1][x]) {
+                    // 合并方块
+                    boardToUpdate[newY - 1][x] *= 2;
+                    boardToUpdate[y][x] = 0;
+                    score += boardToUpdate[newY - 1][x];
+                    moved = true;
+                    merged = true;
+                    mergedTiles[newY - 1][x] = true;
+                    
+                    // 创建合并特效
+                    createMergeEffect(x, newY - 1, boardToUpdate[newY - 1][x]);
+                    
+                    // 检查是否需要奖励道具
+                    checkAndReward道具(boardToUpdate[newY - 1][x]);
+                  } else if (newY !== y) {
+                    // 移动方块
+                    boardToUpdate[newY][x] = boardToUpdate[y][x];
+                    boardToUpdate[y][x] = 0;
+                    moved = true;
+                  }
+                }
+              }
+            }
+            break;
+            
+          case 'down':
+            for (let x = 0; x < 4; x++) {
+              for (let y = 2; y >= 0; y--) {
+                if (boardToUpdate[y][x] !== 0) {
+                  let newY = y;
+                  while (newY < 3 && boardToUpdate[newY + 1][x] === 0) {
+                    newY++;
+                  }
+                  
+                  if (newY < 3 && boardToUpdate[newY + 1][x] === boardToUpdate[y][x] && !mergedTiles[newY + 1][x]) {
+                    // 合并方块
+                    boardToUpdate[newY + 1][x] *= 2;
+                    boardToUpdate[y][x] = 0;
+                    score += boardToUpdate[newY + 1][x];
+                    moved = true;
+                    merged = true;
+                    mergedTiles[newY + 1][x] = true;
+                    
+                    // 创建合并特效
+                    createMergeEffect(x, newY + 1, boardToUpdate[newY + 1][x]);
+                    
+                    // 检查是否需要奖励道具
+                    checkAndReward道具(boardToUpdate[newY + 1][x]);
+                  } else if (newY !== y) {
+                    // 移动方块
+                    boardToUpdate[newY][x] = boardToUpdate[y][x];
+                    boardToUpdate[y][x] = 0;
+                    moved = true;
+                  }
+                }
+              }
+            }
+            break;
+            
+          case 'left':
+            for (let y = 0; y < 4; y++) {
+              for (let x = 1; x < 4; x++) {
+                if (boardToUpdate[y][x] !== 0) {
+                  let newX = x;
+                  while (newX > 0 && boardToUpdate[y][newX - 1] === 0) {
+                    newX--;
+                  }
+                  
+                  if (newX > 0 && boardToUpdate[y][newX - 1] === boardToUpdate[y][x] && !mergedTiles[y][newX - 1]) {
+                    // 合并方块
+                    boardToUpdate[y][newX - 1] *= 2;
+                    boardToUpdate[y][x] = 0;
+                    score += boardToUpdate[y][newX - 1];
+                    moved = true;
+                    merged = true;
+                    mergedTiles[y][newX - 1] = true;
+                    
+                    // 创建合并特效
+                    createMergeEffect(newX - 1, y, boardToUpdate[y][newX - 1]);
+                    
+                    // 检查是否需要奖励道具
+                    checkAndReward道具(boardToUpdate[y][newX - 1]);
+                  } else if (newX !== x) {
+                    // 移动方块
+                    boardToUpdate[y][newX] = boardToUpdate[y][x];
+                    boardToUpdate[y][x] = 0;
+                    moved = true;
+                  }
+                }
+              }
+            }
+            break;
+            
+          case 'right':
+            for (let y = 0; y < 4; y++) {
+              for (let x = 2; x >= 0; x--) {
+                if (boardToUpdate[y][x] !== 0) {
+                  let newX = x;
+                  while (newX < 3 && boardToUpdate[y][newX + 1] === 0) {
+                    newX++;
+                  }
+                  
+                  if (newX < 3 && boardToUpdate[y][newX + 1] === boardToUpdate[y][x] && !mergedTiles[y][newX + 1]) {
+                    // 合并方块
+                    boardToUpdate[y][newX + 1] *= 2;
+                    boardToUpdate[y][x] = 0;
+                    score += boardToUpdate[y][newX + 1];
+                    moved = true;
+                    merged = true;
+                    mergedTiles[y][newX + 1] = true;
+                    
+                    // 创建合并特效
+                    createMergeEffect(newX + 1, y, boardToUpdate[y][newX + 1]);
+                    
+                    // 检查是否需要奖励道具
+                    checkAndReward道具(boardToUpdate[y][newX + 1]);
+                  } else if (newX !== x) {
+                    // 移动方块
+                    boardToUpdate[y][newX] = boardToUpdate[y][x];
+                    boardToUpdate[y][x] = 0;
+                    moved = true;
+                  }
+                }
+              }
+            }
+            break;
+        }
+        
+        // 如果有移动，播放音效
+        if (moved) {
+          playSound(merged ? 'merge' : 'move');
+        }
+        
+        // 如果有移动且需要添加新方块
+        if (moved && shouldAddTile) {
+          // 更新分数
+          updateScore();
+          
+          // 添加新方块
+          addRandomTile();
+          
+          // 渲染棋盘
+          renderBoard();
+          
+          // 检查游戏是否结束
+          setTimeout(() => {
+            if (isGameOver()) {
+              endGame();
+            }
+          }, 300);
+        }
+        
+        return moved;
+      }
+
+      // 检查是否需要奖励道具
+      function checkAndReward道具(value) {
+        // 根据方块值奖励道具
+        if (value === 128) {
+          道具.shuffle++;
+          show道具奖励('shuffle');
+        } else if (value === 256) {
+          道具.break++;
+          show道具奖励('break');
+        } else if (value === 512) {
+          道具.bomb++;
+          show道具奖励('bomb');
+        }
+      }
+      
+      // 显示道具奖励动画
+      function show道具奖励(type) {
+        playSound('reward');
+        
+        const rewardIcons = {
+          shuffle: '<i class="fa fa-random text-accent"></i>',
+          break: '<i class="fa fa-hammer text-secondary"></i>',
+          bomb: '<i class="fa fa-bomb text-red-500"></i>'
+        };
+        
+        const rewardNames = {
+          shuffle: '打乱',
+          break: '敲碎',
+          bomb: '炸弹'
+        };
+        
+        const rewardToast = document.createElement('div');
+        rewardToast.className = 'fixed top-4 left-1/2 transform -translate-x-1/2 bg-white px-6 py-3 rounded-lg shadow-lg z-50 prop-reward flex items-center';
+        rewardToast.innerHTML = `
+          <span class="text-2xl mr-2">${rewardIcons[type]}</span>
+          <div>
+            <div class="text-sm text-gray-500">获得道具</div>
+            <div class="font-bold text-lg">${rewardNames[type]}</div>
+          </div>
+        `;
+        document.body.appendChild(rewardToast);
+        
+        setTimeout(() => {
+          if (rewardToast.parentNode) {
+            rewardToast.parentNode.removeChild(rewardToast);
+          }
+        }, 2000);
+      }
+      
+      // 创建合并特效
+      function createMergeEffect(x, y, value) {
+        // 获取方块位置
+        const tileSize = gameBoard.clientWidth / 4;
+        const offsetX = gameBoard.getBoundingClientRect().left + x * tileSize + tileSize / 2;
+        const offsetY = gameBoard.getBoundingClientRect().top + y * tileSize + tileSize / 2;
+        
+        try {
+          // 创建粒子
+          const particleCount = 8;
+          for (let i = 0; i < particleCount; i++) {
+            const particle = document.createElement('div');
+            particle.className = 'particle';
+            
+            // 设置粒子颜色
+            const colorElement = document.querySelector(`.${tileColors[value]}`);
+            if (colorElement) {
+              particle.style.backgroundColor = getComputedStyle(colorElement).backgroundColor;
+            } else {
+              particle.style.backgroundColor = '#FF6B6B'; // 默认颜色
+            }
+            
+            // 设置粒子大小
+            const size = Math.random() * 10 + 5;
+            particle.style.width = `${size}px`;
+            particle.style.height = `${size}px`;
+            
+            // 设置初始位置
+            particle.style.left = `${offsetX}px`;
+            particle.style.top = `${offsetY}px`;
+            
+            // 添加到容器
+            particlesContainer.appendChild(particle);
+            
+            // 随机角度和距离
+            const angle = (Math.PI * 2 * i) / particleCount;
+            const distance = Math.random() * 50 + 30;
+            const duration = Math.random() * 500 + 500;
+            
+            // 计算目标位置
+            const targetX = offsetX + Math.cos(angle) * distance;
+            const targetY = offsetY + Math.sin(angle) * distance;
+            
+            // 应用动画
+            const animation = particle.animate([
+              { transform: 'translate(0, 0)', opacity: 0.8 },
+              { transform: `translate(${targetX - offsetX}px, ${targetY - offsetY}px)`, opacity: 0 }
+            ], {
+              duration: duration,
+              easing: 'ease-out'
+            });
+            
+            // 动画结束后移除粒子
+            animation.onfinish = () => {
+              if (particle.parentNode) {
+                particle.parentNode.removeChild(particle);
+              }
+            };
+          }
+          
+          // 创建数字增长动画
+          const scoreAnimation = document.createElement('div');
+          scoreAnimation.className = 'absolute text-white font-bold text-xl pointer-events-none';
+          scoreAnimation.textContent = `+${value}`;
+          scoreAnimation.style.left = `${offsetX}px`;
+          scoreAnimation.style.top = `${offsetY}px`;
+          scoreAnimation.style.transform = 'translate(-50%, -50%)';
+          scoreAnimation.style.zIndex = '100';
+          document.body.appendChild(scoreAnimation);
+          
+          // 应用动画
+          const scoreAnim = scoreAnimation.animate([
+            { transform: 'translate(-50%, -50%)', opacity: 1 },
+            { transform: 'translate(-50%, -100%)', opacity: 0 }
+          ], {
+            duration: 1000,
+            easing: 'ease-out'
+          });
+          
+          // 动画结束后移除
+          scoreAnim.onfinish = () => {
+            if (scoreAnimation.parentNode) {
+              scoreAnimation.parentNode.removeChild(scoreAnimation);
+            }
+          };
+        } catch (error) {
+          console.error('Error creating merge effect:', error);
+        }
+      }
+
+      // 更新分数
+      function updateScore() {
+        scoreDisplay.textContent = score;
+        
+        // 更新最高分
+        if (score > bestScore) {
+          bestScore = score;
+          bestScoreDisplay.textContent = bestScore;
+          localStorage.setItem('bestScore', bestScore);
+        }
+      }
+
+      // 检查游戏是否结束
+      function isGameOver() {
+        // 检查是否有空位置
+        for (let y = 0; y < 4; y++) {
+          for (let x = 0; x < 4; x++) {
+            if (board[y][x] === 0) {
+              return false;
+            }
+          }
+        }
+        
+        // 检查是否有可合并的方块
+        for (let y = 0; y < 4; y++) {
+          for (let x = 0; x < 4; x++) {
+            const current = board[y][x];
+            
+            // 检查右侧
+            if (x < 3 && current === board[y][x + 1]) {
+              return false;
+            }
+            
+            // 检查下方
+            if (y < 3 && current === board[y + 1][x]) {
+              return false;
+            }
+          }
+        }
+        
+        return true;
+      }
+
+      // 游戏结束
+      function endGame() {
+        gameOver = true;
+        gameOverScreen.classList.remove('hidden');
+        finalScoreDisplay.textContent = score;
+        playSound('gameOver');
+        
+        // 添加分数到排行榜
+        addToRanking();
+      }
+
+      // 播放音效
+      function playSound(soundName) {
+        if (soundEnabled && sounds[soundName]) {
+          try {
+            // 克隆音频以允许重叠播放
+            const soundClone = sounds[soundName].cloneNode();
+            soundClone.volume = 0.5;
+            soundClone.play().catch(e => {
+              // 忽略音频播放错误，避免影响游戏流程
+              // console.log('Audio play failed:', e);
+            });
+          } catch (error) {
+            // 忽略音频错误，避免游戏卡死
+            // console.error('Error playing sound:', error);
+          }
+        }
+      }
+
+      // 处理键盘输入
+      document.addEventListener('keydown', (e) => {
+        if (gameOver || !canMove || gameMode !== 'normal') return;
+        
+        canMove = false;
+        
+        switch (e.key) {
+          case 'ArrowUp':
+            moveTiles('up', board);
+            break;
+          case 'ArrowDown':
+            moveTiles('down', board);
+            break;
+          case 'ArrowLeft':
+            moveTiles('left', board);
+            break;
+          case 'ArrowRight':
+            moveTiles('right', board);
+            break;
+        }
+        
+        // 防止连续快速移动
+        setTimeout(() => {
+          canMove = true;
+        }, 150);
+      });
+
+      // 处理触摸滑动
+      let touchStartX, touchStartY;
+      
+      // 只在游戏棋盘上监听触摸事件
+      gameBoard.addEventListener('touchstart', (e) => {
+        e.stopPropagation();
+        if (gameMode !== 'normal') return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      });
+      
+      gameBoard.addEventListener('touchmove', (e) => {
+        e.stopPropagation();
+        if (gameMode !== 'normal') return;
+        e.preventDefault(); // 防止页面滚动
+      }, { passive: false });
+      
+      gameBoard.addEventListener('touchend', (e) => {
+        e.stopPropagation();
+        if (gameOver || !canMove || gameMode !== 'normal') return;
+        
+        const touchEndX = e.changedTouches[0].clientX;
+        const touchEndY = e.changedTouches[0].clientY;
+        
+        const dx = touchEndX - touchStartX;
+        const dy = touchEndY - touchStartY;
+        
+        // 确定滑动方向
+        if (Math.abs(dx) > Math.abs(dy)) {
+          // 水平滑动
+          if (Math.abs(dx) > 30) { // 减小最小滑动距离，提高灵敏度
+            canMove = false;
+            if (dx > 0) {
+              moveTiles('right', board);
+            } else {
+              moveTiles('left', board);
+            }
+            
+            setTimeout(() => {
+              canMove = true;
+            }, 150);
+          }
+        } else {
+          // 垂直滑动
+          if (Math.abs(dy) > 30) { // 减小最小滑动距离，提高灵敏度
+            canMove = false;
+            if (dy > 0) {
+              moveTiles('down', board);
+            } else {
+              moveTiles('up', board);
+            }
+            
+            setTimeout(() => {
+              canMove = true;
+            }, 150);
+          }
+        }
+      });
+      
+      // 添加鼠标拖拽功能
+      gameBoard.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        if (gameOver || !canMove || gameMode !== 'normal') return;
+        
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+      });
+      
+      document.addEventListener('mousemove', (e) => {
+        // 更新鼠标位置用于背景视差效果
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+        
+        // 计算视差效果
+        const moveX = (mouseX - window.innerWidth / 2) / 50;
+        const moveY = (mouseY - window.innerHeight / 2) / 50;
+        
+        // 应用视差效果到背景层
+        const layers = document.querySelectorAll('.bg-parallax');
+        layers[0].style.transform = `translateX(${moveX * 0.5}px) translateY(${moveY * 0.5}px) scale(1.1)`;
+        if (layers[1]) {
+          layers[1].style.transform = `translateX(${moveX}px) translateY(${moveY}px) scale(1.05)`;
+        }
+      });
+      
+      document.addEventListener('mouseup', (e) => {
+        if (gameMode !== 'normal') {
+          dragStartX = undefined;
+          dragStartY = undefined;
+          return;
+        }
+        
+        if (gameOver || !canMove || dragStartX === undefined || dragStartY === undefined) {
+          dragStartX = undefined;
+          dragStartY = undefined;
+          return;
+        }
+        
+        const dragEndX = e.clientX;
+        const dragEndY = e.clientY;
+        
+        const dx = dragEndX - dragStartX;
+        const dy = dragEndY - dragStartY;
+        
+        // 确定拖拽方向
+        if (Math.abs(dx) > Math.abs(dy)) {
+          // 水平拖拽
+          if (Math.abs(dx) > 20) { // 减小最小拖拽距离，提高灵敏度
+            canMove = false;
+            if (dx > 0) {
+              moveTiles('right', board);
+            } else {
+              moveTiles('left', board);
+            }
+            
+            setTimeout(() => {
+              canMove = true;
+            }, 150);
+          }
+        } else {
+          // 垂直拖拽
+          if (Math.abs(dy) > 20) { // 减小最小拖拽距离，提高灵敏度
+            canMove = false;
+            if (dy > 0) {
+              moveTiles('down', board);
+            } else {
+              moveTiles('up', board);
+            }
+            
+            setTimeout(() => {
+              canMove = true;
+            }, 150);
+          }
+        }
+        
+        // 重置拖拽起始位置
+        dragStartX = undefined;
+        dragStartY = undefined;
+      });
+      
+      // 防止鼠标离开窗口时卡住
+      document.addEventListener('mouseleave', () => {
+        dragStartX = undefined;
+        dragStartY = undefined;
+      });
+
+
+
+      // 新游戏按钮事件
+      newGameButton.addEventListener('click', () => {
+        playSound('button');
+        init();
+      });
+      playAgainButton.addEventListener('click', () => {
+        playSound('button');
+        init();
+      });
+
+      // 音效开关事件
+      soundToggle.addEventListener('click', () => {
+        if (gameMode === 'normal') {
+          playSound('button');
+          soundEnabled = !soundEnabled;
+          localStorage.setItem('soundEnabled', soundEnabled);
+          soundToggle.innerHTML = soundEnabled ? '<i class="fa fa-volume-up"></i>' : '<i class="fa fa-volume-off"></i>';
+        }
+      });
+      
+      // 道具按钮事件
+      document.getElementById('shuffle-btn').addEventListener('click', shuffleBoard);
+
+      document.getElementById('bomb-btn').addEventListener('click', useBomb);
+      
+      // 排行榜按钮事件
+
+      document.getElementById('close-ranking').addEventListener('click', () => {
+        document.getElementById('ranking-modal').classList.add('hidden');
+        playSound('button');
+      });
+      document.getElementById('refresh-ranking').addEventListener('click', () => {
+        showRanking();
+      });
+      
+      // 微信登录按钮事件
+      document.getElementById('wechat-login').addEventListener('click', wechatLogin);
+      document.getElementById('wechat-login-ranking').addEventListener('click', wechatLogin);
+
+      // 初始化游戏
+      init();
+      
+      // 设置音效图标
+      soundToggle.innerHTML = soundEnabled ? '<i class="fa fa-volume-up"></i>' : '<i class="fa fa-volume-off"></i>';
+    });
+  </script>
+</body>
+</html>
